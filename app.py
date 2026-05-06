@@ -203,6 +203,16 @@ except Exception as e:
     st.error(f"Failed to load the model: {e}")
     st.stop()
 
+# Load CV and Tuning Results
+cv_results, tuning_results = None, None
+if os.path.exists('cv_results.json'):
+    with open('cv_results.json', 'r') as f:
+        cv_results = json.load(f)
+        
+if os.path.exists('tuning_results.json'):
+    with open('tuning_results.json', 'r') as f:
+        tuning_results = json.load(f)
+
 # Sidebar - Project & Model Information
 with st.sidebar:
     st.markdown("<div class='sidebar-header'>🧠 Model Information</div>", unsafe_allow_html=True)
@@ -223,7 +233,7 @@ with st.sidebar:
     """, unsafe_allow_html=True)
 
 # Main Application
-tab1, tab2, tab3 = st.tabs(["🚀 Prediction Dashboard", "📊 EDA & Visualizations", "📚 Academic Analysis"])
+tab1, tab2, tab3, tab4 = st.tabs(["🚀 Prediction Dashboard", "📊 EDA & Visualizations", "📚 Academic Analysis", "👶 Beginner's Guide"])
 
 with tab1:
     _, main_col, _ = st.columns([1, 6, 1])
@@ -494,9 +504,38 @@ with tab3:
     st.markdown("---")
     
     st.markdown("### 8. Model Comparison")
-    comparison_html = """
+    
+    cv_html = ""
+    if cv_results:
+        lr_cv = cv_results.get("Linear Regression", {})
+        rf_cv = cv_results.get("Random Forest", {})
+        
+        cv_html = f"""
+        <div class='highlight-box' style='border-left-color: #fca311;'>
+            <strong>Cross-Validation Results (5-Fold):</strong><br>
+            Cross-validation provides more reliable evaluation by testing the model across multiple data splits instead of relying on one train-test split.<br><br>
+            <strong>Linear Regression:</strong> Mean R² = {lr_cv.get('Mean R2', 0):.4f} (±{lr_cv.get('Std R2', 0):.4f}) | Mean RMSE = ${lr_cv.get('Mean RMSE', 0):,.2f} (±${lr_cv.get('Std RMSE', 0):,.2f})<br>
+            <strong>Random Forest:</strong> Mean R² = {rf_cv.get('Mean R2', 0):.4f} (±{rf_cv.get('Std R2', 0):.4f}) | Mean RMSE = ${rf_cv.get('Mean RMSE', 0):,.2f} (±${rf_cv.get('Std RMSE', 0):,.2f})
+        </div>
+        """
+    
+    tuning_html = ""
+    if tuning_results:
+        best_p = tuning_results.get("best_params", {})
+        tuning_html = f"""
+        <div class='highlight-box' style='border-left-color: #00e676;'>
+            <strong>Random Forest Hyperparameter Tuning:</strong><br>
+            Using RandomizedSearchCV, the best hyperparameters found were:<br>
+            <code>n_estimators: {best_p.get('n_estimators')}</code> | <code>max_depth: {best_p.get('max_depth')}</code> | <code>min_samples_split: {best_p.get('min_samples_split')}</code> | <code>min_samples_leaf: {best_p.get('min_samples_leaf')}</code><br><br>
+            <em>Why does tuning help?</em> It optimizes the internal structure of the decision trees, preventing overfitting while maximizing predictive accuracy.
+        </div>
+        """
+        
+    st.markdown(cv_html + tuning_html, unsafe_allow_html=True)
+    
+    comparison_html = f"""
     <style>
-    .comparison-card {
+    .comparison-card {{
         background: rgba(15, 23, 42, 0.85);
         border: 1px solid rgba(255, 255, 255, 0.1);
         border-radius: 16px;
@@ -504,40 +543,40 @@ with tab3:
         margin-top: 10px;
         margin-bottom: 20px;
         box-shadow: 0 4px 6px rgba(0, 0, 0, 0.3);
-    }
-    .comp-table {
+    }}
+    .comp-table {{
         width: 100%;
         border-collapse: collapse;
         margin-bottom: 20px;
-    }
-    .comp-table th, .comp-table td {
+    }}
+    .comp-table th, .comp-table td {{
         padding: 14px 18px;
         text-align: left;
         border-bottom: 1px solid rgba(255, 255, 255, 0.05);
         font-size: 1.15rem;
         font-weight: 500;
         color: #ffffff;
-    }
-    .comp-table th {
+    }}
+    .comp-table th {{
         color: #4facfe;
         font-size: 1.1rem;
         font-weight: 700;
         text-transform: uppercase;
         letter-spacing: 1.5px;
         border-bottom: 2px solid rgba(79, 172, 254, 0.3);
-    }
-    .comp-table tr:last-child td {
+    }}
+    .comp-table tr:last-child td {{
         border-bottom: none;
-    }
-    .highlight-row {
+    }}
+    .highlight-row {{
         background-color: rgba(0, 242, 254, 0.1);
         border-left: 4px solid #00f2fe;
-    }
-    .highlight-row td {
+    }}
+    .highlight-row td {{
         color: #00f2fe;
         font-weight: 700;
-    }
-    .conclusion-text {
+    }}
+    .conclusion-text {{
         font-size: 1.15rem;
         color: #e2e8f0;
         font-weight: 400;
@@ -548,15 +587,15 @@ with tab3:
         background: rgba(255, 255, 255, 0.03);
         padding: 15px;
         border-radius: 0 8px 8px 0;
-    }
+    }}
     </style>
     <div class="comparison-card">
         <table class="comp-table">
             <thead>
                 <tr>
                     <th>Model</th>
-                    <th>R² Score</th>
-                    <th>RMSE</th>
+                    <th>Final Test R² Score</th>
+                    <th>Final Test RMSE</th>
                 </tr>
             </thead>
             <tbody>
@@ -566,14 +605,14 @@ with tab3:
                     <td>~$4,749.03</td>
                 </tr>
                 <tr class="highlight-row">
-                    <td>Random Forest ⭐</td>
-                    <td>~0.8776</td>
-                    <td>~$4,359.25</td>
+                    <td>Tuned Random Forest ⭐</td>
+                    <td>~{metrics['r2']:.4f}</td>
+                    <td>~${metrics['rmse']:,.2f}</td>
                 </tr>
             </tbody>
         </table>
         <div class="conclusion-text">
-            <strong>Conclusion:</strong> Random Forest outperformed Linear Regression due to its ability to capture complex, non-linear relationships.
+            <strong>Conclusion:</strong> Random Forest significantly outperformed Linear Regression due to its ability to capture complex, non-linear relationships.
         </div>
     </div>
     """
@@ -581,7 +620,38 @@ with tab3:
 
     st.markdown("### 🎯 Final Conclusion & Recommendation")
     st.markdown("""
-    - **Superior Model**: The Random Forest Regressor is the optimal model for this dataset.
+    - **Superior Model**: The Tuned Random Forest Regressor is the optimal model for this dataset.
     - **Why**: It naturally handles non-linear capabilities and the complex interplay between variables like smoking and BMI, easily outperforming Linear Regression.
     - **Real-World Implication**: This helps insurers estimate fair, risk-adjusted premiums, and empowers patients to understand exactly how lifestyle choices directly impact their financial healthcare burden.
+    """)
+
+with tab4:
+    st.markdown("<h2>👶 Beginner's Guide to Insurance Prediction</h2>", unsafe_allow_html=True)
+    st.markdown("""
+    ### What does "Insurance Prediction" mean?
+    Imagine you are buying car insurance. If you have a history of accidents, the insurance company will charge you more because they take on more risk. Medical insurance works similarly. 
+    
+    This Artificial Intelligence tool looks at a person's basic details (like their age, weight, and whether they smoke) and tries to **predict how much their medical bills will cost** for the year. This helps insurance companies set a fair price (premium) for coverage.
+    
+    ---
+    
+    ### How do different factors affect your costs?
+    
+    #### 🚬 Smoking: The Biggest Factor
+    Smoking is the number one driver of high medical costs. Why? Because smoking is linked to many serious, long-term health issues like lung cancer and heart disease. If you smoke, the AI predicts a much higher cost because treatments for these diseases are very expensive.
+    
+    #### ⚖️ BMI (Body Mass Index): The Weight Factor
+    BMI is a measure of body fat based on height and weight. A very high BMI (usually over 30, which is considered obese) can lead to health problems like diabetes or joint issues. Interestingly, the AI found that **having a high BMI is especially expensive if the person is also a smoker**. 
+    
+    #### 👤 Age: The Universal Rule
+    As we get older, our bodies naturally require more medical maintenance. We might need more checkups, medications, or treatments. Therefore, insurance costs slowly but steadily increase as you age.
+    
+    ---
+    
+    ### How does the AI work? (In Simple Terms)
+    We didn't just give the AI rules to follow. Instead, we showed it thousands of past examples of people's health data and their medical bills. The AI played a massive game of "spot the pattern." 
+    
+    It eventually learned rules like: *"Oh, whenever I see 'Smoker = Yes', the medical bill is usually much higher!"* 
+    
+    The final model we use, called **Random Forest**, is essentially a group of hundreds of "decision trees" voting together to make the most accurate prediction possible.
     """)
